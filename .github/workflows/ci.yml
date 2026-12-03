@@ -32,7 +32,7 @@ jobs:
         run: python -m pytest -q
 
       - name: Run Bandit security scan
-        run: python -m bandit -r app
+        run: python -m bandit -r app security
       
       - name: Scan repository for secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
