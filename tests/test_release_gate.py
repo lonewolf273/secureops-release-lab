@@ -3,6 +3,33 @@ import json
 
 from security.release_gate import evaluate_release, save_decision
 
+import pytest
+
+
+@pytest.mark.parametrize(
+    "counts",
+    [
+        {},
+        {"high": 0},
+        {"critical": 0},
+        {"high": -1, "critical": 0},
+        {"high": "0", "critical": 0},
+        {"high": False, "critical": 0},
+    ],
+)
+def test_invalid_dependency_evidence_blocks_release(counts):
+    results = {
+        "bandit": {"status": "passed"},
+        "dependency": {"status": "passed", **counts},
+        "secrets": {"status": "passed"},
+    }
+
+    assert evaluate_release(results)["decision"] == "BLOCK"
+
+
+def test_invalid_scan_results_block_release():
+    assert evaluate_release(None)["decision"] == "BLOCK"
+
 
 def test_safe_release_allowed():
     results = {

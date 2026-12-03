@@ -8,8 +8,15 @@ from pathlib import Path
 REQUIRED_SCANS = {"bandit", "dependency", "secrets"}
 
 
+
 def evaluate_release(scan_results):
-    """Evaluate security scan results before release."""
+    """Fail closed when security evidence is missing or invalid."""
+
+    if not isinstance(scan_results, dict):
+        return {
+            "decision": "BLOCK",
+            "reason": "Invalid scan results",
+        }
 
     missing = REQUIRED_SCANS - set(scan_results)
 
@@ -35,10 +42,16 @@ def evaluate_release(scan_results):
             }
 
         if scanner == "dependency":
-            if (
-                result.get("high", 0) > 0
-                or result.get("critical", 0) > 0
-            ):
+            for severity in ("high", "critical"):
+                count = result.get(severity)
+
+                if type(count) is not int or count < 0:
+                    return {
+                        "decision": "BLOCK",
+                        "reason": f"Invalid or missing {severity} count",
+                    }
+
+            if result["high"] > 0 or result["critical"] > 0:
                 return {
                     "decision": "BLOCK",
                     "reason": "High or critical dependency vulnerabilities detected",
@@ -48,7 +61,6 @@ def evaluate_release(scan_results):
         "decision": "ALLOW",
         "reason": "All required security checks passed",
     }
-
 
 def save_decision(decision, output_path):
     """Write a release decision report."""
