@@ -103,6 +103,7 @@ jobs:
               }
 
           decision["scanner_outcomes"] = outcomes
+          decision["commit_sha"] = os.environ["GITHUB_SHA"]
 
           save_decision(decision, "reports/release-decision.json")
 
@@ -110,6 +111,11 @@ jobs:
 
           sys.exit(0 if decision["decision"] == "ALLOW" else 1)
           PY
+
+      - name: Generate consolidated security report
+        if: always()
+        run: |
+          python -m security.security_report
 
       - name: Generate CycloneDX SBOM
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -135,3 +141,13 @@ jobs:
           name: secureops-release-evidence
           path: reports/release-decision.json
           if-no-files-found: warn
+
+      - name: Upload consolidated security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secureops-security-report
+          path: |
+            reports/security-summary.json
+            reports/security-summary.md
+          if-no-files-found: error
