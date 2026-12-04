@@ -32,18 +32,27 @@ jobs:
         run: python -m pytest -q
 
       - name: Run Bandit security scan
-        run: python -m bandit -r app security
-      
+        id: bandit_scan
+        continue-on-error: true
+        run: |
+          mkdir -p reports
+          python -m bandit -r app security -f json -o reports/bandit.json
+
       - name: Scan repository for secrets
+        id: secret_scan
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           scan-type: fs
           scan-ref: .
           scanners: secret
           exit-code: '1'
-          format: table
-  
+          format: json
+          output: reports/trivy-secrets.json
+
       - name: Scan dependencies with Trivy
+        id: vulnerability_scan
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           scan-type: fs
@@ -51,7 +60,56 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           exit-code: '1'
-          format: table
+          format: json
+          output: reports/trivy-vulnerabilities.json
+
+      - name: Enforce security release decision
+        id: release_gate
+        if: always()
+        env:
+          BANDIT_OUTCOME: ${{ steps.bandit_scan.outcome }}
+          SECRET_OUTCOME: ${{ steps.secret_scan.outcome }}
+          VULN_OUTCOME: ${{ steps.vulnerability_scan.outcome }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+
+          from security.report_parser import evaluate_reports
+          from security.release_gate import save_decision
+
+          outcomes = {
+              "bandit": os.environ["BANDIT_OUTCOME"],
+              "secrets": os.environ["SECRET_OUTCOME"],
+              "dependency": os.environ["VULN_OUTCOME"],
+          }
+
+          decision = evaluate_reports()
+
+          failed_scanners = [
+              name
+              for name, outcome in outcomes.items()
+              if outcome != "success"
+          ]
+
+          if failed_scanners:
+              decision = {
+                  "decision": "BLOCK",
+                  "reason": (
+                      "Scanner execution failed or was skipped: "
+                      + ", ".join(sorted(failed_scanners))
+                  ),
+              }
+
+          decision["scanner_outcomes"] = outcomes
+
+          save_decision(decision, "reports/release-decision.json")
+
+          print(json.dumps(decision, indent=2))
+
+          sys.exit(0 if decision["decision"] == "ALLOW" else 1)
+          PY
 
       - name: Generate CycloneDX SBOM
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -69,3 +127,11 @@ jobs:
           name: secureops-sbom
           path: sbom.cdx.json
           if-no-files-found: error
+
+      - name: Upload security release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secureops-release-evidence
+          path: reports/release-decision.json
+          if-no-files-found: warn
