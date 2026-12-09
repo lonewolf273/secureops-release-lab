@@ -36,7 +36,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p reports
-          python -m bandit -r app security -f json -o reports/bandit.json
+          python -m bandit -r app security monitoring -f json -o reports/bandit.json
 
       - name: Scan repository for secrets
         id: secret_scan
