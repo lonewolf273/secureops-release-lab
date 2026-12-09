@@ -28,7 +28,7 @@ class MockResponse:
 
 def test_healthy_application():
     with patch(
-        "monitoring.health_monitor.urlopen",
+        "monitoring.health_monitor.open_health_url",
         return_value=MockResponse(),
     ):
         result = check_health()
@@ -40,7 +40,7 @@ def test_healthy_application():
 
 def test_unhealthy_application_response():
     with patch(
-        "monitoring.health_monitor.urlopen",
+        "monitoring.health_monitor.open_health_url",
         return_value=MockResponse(
             status=200,
             body={"status": "unhealthy"},
@@ -54,7 +54,7 @@ def test_unhealthy_application_response():
 
 def test_connection_failure():
     with patch(
-        "monitoring.health_monitor.urlopen",
+        "monitoring.health_monitor.open_health_url",
         side_effect=URLError("Connection refused"),
     ):
         result = check_health()
@@ -78,11 +78,28 @@ def test_health_result_saved(tmp_path):
 
     assert saved == result
 
-
 def test_disallowed_url_is_rejected():
-    with patch("monitoring.health_monitor.urlopen") as mocked_open:
+    with patch("monitoring.health_monitor.open_health_url") as mocked_open:
         result = check_health("file:///C:/Windows/win.ini")
 
     assert result["status"] == "DOWN"
     assert "not permitted" in result["error"]
     mocked_open.assert_not_called()
+
+
+def test_redirect_handler_blocks_redirects():
+    """Ensure the HTTP client refuses redirected requests."""
+    from monitoring.health_monitor import NoRedirectHandler
+
+    handler = NoRedirectHandler()
+
+    redirected_request = handler.redirect_request(
+        req=None,
+        fp=None,
+        code=302,
+        msg="Found",
+        headers={"Location": "http://example.com"},
+        newurl="http://example.com",
+    )
+
+    assert redirected_request is None

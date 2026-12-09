@@ -7,11 +7,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener
 
 
 DEFAULT_URL = "http://127.0.0.1:8000/health"
 
+
+class NoRedirectHandler(HTTPRedirectHandler):
+    """Prevent the health monitor from following redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def open_health_url(url, timeout):
+    """Open the health endpoint without following redirects."""
+    opener = build_opener(NoRedirectHandler())
+    return opener.open(url, timeout=timeout)
 
 def check_health(url=DEFAULT_URL, timeout=5):
     """Check application availability and response time."""
@@ -30,7 +42,7 @@ def check_health(url=DEFAULT_URL, timeout=5):
             raise ValueError("Monitoring URL is not permitted")
 
         # B310: URL scheme and local hostname checked above.
-        with urlopen(url, timeout=timeout) as response:  # nosec B310
+        with open_health_url(url, timeout=timeout) as response:
             status_code = response.status
             response_data = json.loads(response.read())
 
