@@ -1,4 +1,4 @@
-
+﻿
 """Tests for consolidated security reporting."""
 
 import json
@@ -34,6 +34,12 @@ def create_test_evidence(folder, decision="ALLOW"):
                 "app/main.py": {},
                 "security/release_gate.py": {},
                 "security/report_parser.py": {},
+                "security/security_report.py": {},
+                "monitoring/health_monitor.py": {},
+                "monitoring/alert_engine.py": {},
+                "monitoring/monitor_runner.py": {},
+                "incident/incident_manager.py": {},
+                "incident/incident_store.py": {},
             },
         },
     )

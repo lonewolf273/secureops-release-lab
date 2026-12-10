@@ -41,6 +41,12 @@ def parse_bandit(data):
         "app/main.py",
         "security/release_gate.py",
         "security/report_parser.py",
+        "security/security_report.py",
+        "monitoring/health_monitor.py",
+        "monitoring/alert_engine.py",
+        "monitoring/monitor_runner.py",
+        "incident/incident_manager.py",
+        "incident/incident_store.py",
     }
 
     if not required_files.issubset(scanned_files):
