@@ -151,3 +151,37 @@ jobs:
             reports/security-summary.json
             reports/security-summary.md
           if-no-files-found: error
+
+  container_security:
+    name: Docker Image Build and Vulnerability Scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build Docker image
+        run: docker build --pull -t secureops-lab:ci .
+
+      - name: Scan Docker image with Trivy
+        id: container_scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: secureops-lab:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: json
+          output: container-trivy.json
+          exit-code: '0'
+
+      - name: Upload container vulnerability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secureops-container-vulnerabilities
+          path: container-trivy.json
+          if-no-files-found: error

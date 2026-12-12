@@ -1,0 +1,14 @@
+
+.venv/
+.git/
+.github/
+.pytest_cache/
+__pycache__/
+*.pyc
+.env
+.env.*
+reports/
+tests/
+incident/
+monitoring/
+security/
